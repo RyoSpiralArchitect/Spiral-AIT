@@ -1,0 +1,27 @@
+{
+  "study": "active-cyrillic-v1",
+  "parent_contract": "9864ee9250ba031b42817e0c1dc428f4a96ef7ce92a19b5583059c777bef4137",
+  "adapter_sha256": "6b134f59f3cb85062a7fb45e4a7ebee844381802392102d958ed698eeaf14656",
+  "input_sha256": {
+    "configs/slavic-learning-pilot.json": "b6bab91cefbd18f2409b443e660e85e3eb7da6348c6ea62387021e18946a9f3a",
+    "configs/pud-v2.18-sources.json": "5a578d4c98faea79dc0929ca57dd71e644a0a7c91306b8e6225ad4d904c174b7",
+    "configs/retention-ood-v2.18-sources.json": "a882e520be679d07814af99a6e1da9da0f7dc009320c36a9c8586d009d994120"
+  },
+  "iu_dev": {
+    "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Ukrainian-IU/0d5ed088e959ccfbd933d768114d8503c32c9b37/uk_iu-ud-dev.conllu",
+    "sha256": "fc68644aeb86766935f1c3aa0e8baf42cc6325690803631e81e17ed8db79f436",
+    "usage": "Evaluation only. Institute for Ukrainian and IU contributors, CC BY-NC-SA 4.0. Keep text and labels local."
+  },
+  "seed": 20261213,
+  "bootstrap_samples": 5000,
+  "expected": {"iu_hyphen": 51, "iu_other": 547, "parliament_hyphen": 32, "en": 12, "ja": 12, "zh": 12},
+  "active": {
+    "initial_chars": 8, "action_chars": [4, 16], "max_window_chars": 96,
+    "context_chars": 32, "max_acquisitions_per_commit": 6, "horizon": 1,
+    "char_cost": 0.002, "call_cost": 0.002, "epistemic_weight": 0.05,
+    "phase_gain": 0.5, "surprise_gain": 0.25, "learn_dynamics": false, "trace_limit": 512
+  },
+  "memory_cases": 8,
+  "limits": {"wait_increase_chars": 2.0, "wall_ratio": 1.15, "traced_peak_ratio": 1.15, "parliament_loss": 0.005},
+  "protocol": "Freeze before scoring. Retain the parent weights unchanged. Count right forms and lengths only on the original date-separated Ukrainian train partition before subsampling. Evaluate all unseen aligned IU dev sentences of 2-192 characters after normalized exclusion against all prior sources. Stratify by internal hyphen from text alone. Include all eligible ParlaMint test hyphen sentences and 12 prior evaluation examples per off-script language. Interleave five conditions by seeded case and condition hash. Full adapted Viterbi is a reference only. Compare fitted streaming, immediate shared decoder, repeated fixed four-character reads, and adaptive length-priced reads. Primary endpoint is adaptive minus immediate non-whitespace micro F1 on IU hyphen sentences, with a positive lower paired 95% document bootstrap limit and fewer hyphen errors required. Require no loss on pooled IU vs fitted, bounded Parliament loss vs fitted, identical off-script predictions, bounded increase in mean wait and median episode time vs immediate on IU hyphen, and bounded median Python peak ratio on a separate paired replay of the first eight IU hyphen cases. Timing includes private session construction, reading and trace export. No tuning, selection, retries or default promotion."
+}

@@ -21,7 +21,10 @@ jobs:
       - name: Unit tests
         run: python -m pytest -q
       - name: Verify archived Cyrillic scores and decisions
-        run: python scripts/verify_cyrillic_report.py --scores-only
+        run: |
+          python scripts/verify_cyrillic_report.py --scores-only
+          python scripts/verify_active_cyrillic.py --scores-only
+          python scripts/diagnose_fitted_lookahead.py
       - name: Build distributions
         run: python -m build
       - name: Verify installed wheel outside the source tree
@@ -142,4 +145,16 @@ jobs:
           joint = session.run(StringTextSource(text))
           assert joint["done"] and "".join(joint["tokens"]) == text
           assert joint["metrics"]["world_model_updates"] == 0
+          from spiralreality_AIT_onepass_aifcore_integrated.integrated.active_cyrillic import (
+              ActiveCyrillicSession, HyphenEvidence)
+          evidence = HyphenEvidence.fit([["синьо-жовтий"]])
+          stream = "синьо-жовтий прапор."
+          hyphen_session = ActiveCyrillicSession(fitted, evidence,
+              ActiveContextConfig(initial_chars=6, horizon=1, learn_dynamics=False))
+          received = hyphen_session.run(StringTextSource(stream))
+          assert received["done"] and "".join(received["tokens"]) == stream
+          assert received["metrics"]["acquired_chars"] == len(stream)
+          from spiralreality_AIT_onepass_aifcore_integrated.integrated.fitted_lookahead import FittedLookaheadSession
+          control = FittedLookaheadSession(fitted, evidence).run(StringTextSource(stream))
+          assert control["done"] and "".join(control["tokens"]) == stream
           PY
