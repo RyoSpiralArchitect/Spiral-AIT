@@ -51,6 +51,13 @@ Ukrainian criteria. Category transfer alone scores **95.43%** on the new set,
 so the separate test for a benefit from learning the four scores fails.
 The adapter remains opt-in.
 
+The [Cyrillic streaming study](docs/active-cyrillic-2026-12-13.md) tests
+whether to read past an ambiguous hyphen before committing a token. Waiting
+raises non-whitespace micro F1 from 89.68% to 91.85% on 51 Ukrainian IU
+sentences with internal hyphens. Fixed four-character reads give the same
+predictions with less waiting. The experimental decoder also over-splits
+parliamentary compounds, so the joint retention criterion fails.
+
 ## AIT observation and action loop
 
 The optional [grounded context controller](docs/active-context-2026-10-27.md)
@@ -233,6 +240,37 @@ Each fit starts the four scores at zero. Input text stays intact across scripts.
 The local character window and CRF can affect neighboring decisions in mixed
 text. Use `use_aif=True` for optional posterior-risk policy selection. The
 standard model and its checkpoint format are unchanged.
+
+To let the adapter request actual context before committing a cut, supply
+separate training partitions with at least one internal Cyrillic hyphen.
+Keep spaces in the token lists. This example continues from `loaded` above.
+
+```python
+from spiralreality_AIT_onepass_aifcore_integrated.integrated.active_context import (
+    ActiveContextConfig, StringTextSource,
+)
+from spiralreality_AIT_onepass_aifcore_integrated.integrated.active_cyrillic import (
+    ActiveCyrillicSession, HyphenEvidence,
+)
+from spiralreality_AIT_onepass_aifcore_integrated.integrated.fitted_lookahead import FittedLookaheadSession
+
+evidence = HyphenEvidence.fit(parts)
+cfg = ActiveContextConfig(initial_chars=6, horizon=1, learn_dynamics=False)
+text = "Синьо-жовтий прапор."
+for controller in (FittedLookaheadSession, ActiveCyrillicSession):
+    session = controller(loaded, evidence, cfg)
+    source = StringTextSource(text)
+    result = session.run(source)
+    assert result["done"] and "".join(result["tokens"]) == text
+    print(result["tokens"], result["metrics"]["deliberate_acquire_calls"])
+```
+
+`FittedLookaheadSession` keeps the original fitted marginal decisions for
+each window. `ActiveCyrillicSession` also changes how internal hyphens are
+decoded. Use `session.plan()` for a pure decision and `session.step(source)`
+to execute one action. The source only receives a requested character count
+and an observation ID. Each session owns a private model copy. The cost and
+accuracy tradeoffs depend on the source and its annotation conventions.
 
 In the [small-budget PUD pilot](docs/trilingual-context-2026-10-08.md),
 training the context encoder slightly reduced F1 in all three languages.
