@@ -1,0 +1,15 @@
+{
+  "study": "cyrillic-window-crf-v1",
+  "prior_contract_sha256": "cfeca986d1c1cd82efd4a513716c50d417bc3cc6fb64516aa4faab006322cfaf",
+  "prior_summary_sha256": "e919a3cdabbea1b42dac2e5c42cc48460b29341845450e0b6457a1b703590b45",
+  "prior_scores_sha256": "99e83fbad154f8eac6f33762ce2caff4a8f76be1aaf594f6fb03ec0c5595840b",
+  "expected_new": {"en": 850, "ja": 413, "uk": 106, "zh": 372},
+  "bootstrap": {"seed": 20261213, "samples": 5000},
+  "training": {"language": "uk", "examples": 128, "steps": 16, "ridge": 0.01, "damping": 0.5, "max_coordinate_step": 2.0},
+  "retention_tolerance": {"en": 0.005, "ja": 0.005, "zh": 0.0025},
+  "uk_floor_parliament": 0.97,
+  "uk_tolerance": 0.005,
+  "extra_learning_gain": 0.01,
+  "primary": "fitted",
+  "protocol": "Use all previously eligible unscored sentences, excluding every previously scored provider document where known. Score prior 1175 cases separately. One deterministic four-coefficient fit on the original Ukrainian train slice only. Freeze the complete original model. Compare the two earlier rehearsal methods (both shuffle seeds), original, category transfer alone, transfer plus learned offsets, and the same offsets with posterior-risk policy. Full-text Viterbi and raw marginals. For each direct candidate require all previous gates, the same old-language tolerances on new cases, and new Ukrainian nonwhitespace micro F1 within 0.5 points of both rehearsal means. Require unchanged tokens and marginals for every input without supported Cyrillic. Separately require a one-point new Ukrainian gain over category transfer and a positive lower paired 95% document bootstrap bound for evidence of added learning. Policy diagnostic only. No tuning, retries, model selection or default changes. No document intervals on Japanese or Chinese. Weights and corpus remain local."
+}

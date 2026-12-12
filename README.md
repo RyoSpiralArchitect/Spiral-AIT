@@ -41,6 +41,16 @@ from 1.04 to 0.45 points while preserving Ukrainian non-whitespace micro F1
 Ukrainian substantially. Both candidates fail the predeclared joint retention
 gate; defaults are unchanged and all negative results are retained.
 
+The [Cyrillic adapter study](docs/cyrillic-adapter-2026-12-13.md) keeps the
+original model fixed and fits four boundary scores on 128 Ukrainian sentences.
+On 106 previously unscored Ukrainian sentences, non-whitespace micro F1 reaches
+**95.33%** versus **92.87%** for Chinese-priority rehearsal. Direct predictions
+and marginals match the original on all 2,557 inputs without Cyrillic letters,
+including 593 Chinese sentences. The adapter passes the joint retention and
+Ukrainian criteria. Category transfer alone scores **95.43%** on the new set,
+so the separate test for a benefit from learning the four scores fails.
+The adapter remains opt-in.
+
 ## AIT observation and action loop
 
 The optional [grounded context controller](docs/active-context-2026-10-27.md)
@@ -200,9 +210,34 @@ prediction interpolation or retained accuracy: the fixed 0.75 candidate failed
 the Ukrainian-preservation gate in the follow-up above. It does not change the
 default training or inference behavior.
 
-In the completed small-budget PUD pilot, this option slightly reduced F1 in all
-three languages. It remains experimental; the report records the negative result
-alongside calibration and streaming measurements.
+To adapt a frozen Python checkpoint to Cyrillic text, start with the category
+transfer alone or fit four additional boundary scores on labeled examples.
+The following small example illustrates the API. The experiment used 128
+separate Ukrainian training sentences.
+
+```python
+from spiralreality_AIT_onepass_aifcore_integrated.integrated.cyrillic_adapter import CyrillicSegmenter
+
+base = model.state_dict()  # fitted Python student and NumPy encoder
+segmenter = CyrillicSegmenter(base)
+parts = [["Пам’ять", "."], ["Синьо-жовтий", " ", "прапор", "."]]
+segmenter.fit(["".join(row) for row in parts], parts)
+sidecar = segmenter.adapter_state()  # JSON-compatible, stored alongside base
+loaded = CyrillicSegmenter(base, sidecar)
+result = loaded.segment_text("Київ і Львів.", include_confidence=True)
+assert "".join(result["tokens"]) == "Київ і Львів."
+```
+
+The adapter checks the base student fingerprint and Unicode database version.
+Each fit starts the four scores at zero. Input text stays intact across scripts.
+The local character window and CRF can affect neighboring decisions in mixed
+text. Use `use_aif=True` for optional posterior-risk policy selection. The
+standard model and its checkpoint format are unchanged.
+
+In the [small-budget PUD pilot](docs/trilingual-context-2026-10-08.md),
+training the context encoder slightly reduced F1 in all three languages.
+The report records the negative result alongside calibration and streaming
+measurements.
 The subsequent [repair comparison](docs/policy-learning-2026-10-08.md) improves
 the fixed-encoder baseline and finds additional Japanese/Chinese gains from
 encoder learning at its largest training budget. Those results still use the
