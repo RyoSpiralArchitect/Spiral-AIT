@@ -1,0 +1,45 @@
+{
+  "fresh_test": {
+    "all_nonwhite_fn": 27,
+    "confirmed_hyphen_fn_lower_bound": 14,
+    "connectors": {
+      "digit_cuts_0": 4,
+      "digit_cuts_2": 5,
+      "letters_cuts_0": 3,
+      "letters_cuts_2": 2
+    },
+    "examples": 128,
+    "examples_with_only_missing_hyphen_cuts": 6,
+    "with_connector": 12
+  },
+  "slavic_test": {
+    "all_nonwhite_fn": 0,
+    "confirmed_hyphen_fn_lower_bound": 0,
+    "connectors": {},
+    "examples": 64,
+    "examples_with_only_missing_hyphen_cuts": 0,
+    "with_connector": 0
+  },
+  "train": {
+    "all_nonwhite_fn": null,
+    "confirmed_hyphen_fn_lower_bound": null,
+    "connectors": {
+      "digit_cuts_0": 4,
+      "letters_cuts_0": 11
+    },
+    "examples": 128,
+    "examples_with_only_missing_hyphen_cuts": null,
+    "with_connector": 15
+  },
+  "unscored_test": {
+    "all_nonwhite_fn": 21,
+    "confirmed_hyphen_fn_lower_bound": 16,
+    "connectors": {
+      "digit_cuts_0": 4,
+      "letters_cuts_2": 9
+    },
+    "examples": 106,
+    "examples_with_only_missing_hyphen_cuts": 8,
+    "with_connector": 11
+  }
+}

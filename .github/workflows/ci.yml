@@ -20,6 +20,8 @@ jobs:
         run: python -m compileall spiralreality_AIT_onepass_aifcore_integrated
       - name: Unit tests
         run: python -m pytest -q
+      - name: Verify archived Cyrillic scores and decisions
+        run: python scripts/verify_cyrillic_report.py --scores-only
       - name: Build distributions
         run: python -m build
       - name: Verify installed wheel outside the source tree
@@ -93,6 +95,18 @@ jobs:
           mixed_model = OnePassAIT(latent_dim=8, encoder_layers=1, encoder_heads=2, encoder_backend="numpy")
           mixed_model.load_state_dict(json.loads(json.dumps(mixed)))
           assert all("".join(mixed_model.segment_text(text)) == text for text in unicode_probes)
+          from spiralreality_AIT_onepass_aifcore_integrated.integrated.cyrillic_adapter import CyrillicSegmenter
+          adapter = CyrillicSegmenter(adapted)
+          adapter.fit(tiny_texts[:1], tiny_segments[:1])
+          fitted = CyrillicSegmenter(adapted, json.loads(json.dumps(adapter.adapter_state())))
+          for probe in unicode_probes:
+              result = fitted.segment_text(probe, include_confidence=True, use_aif=True)
+              assert result == adapter.segment_text(probe, include_confidence=True, use_aif=True)
+              assert "".join(result["tokens"]) == probe
+          for probe in ("中文分词。", "読む。", "English."):
+              expected = restored.segment_text(probe, include_confidence=True)
+              actual = fitted.segment_text(probe, include_confidence=True)
+              assert all(actual[key] == expected[key] for key in actual)
           selection = m.select_policy_aif("ab cd")
           assert selection["selection_mode"] == "posterior_risk"
           assert selection["selected_risk"] <= selection["baseline_risk"]
