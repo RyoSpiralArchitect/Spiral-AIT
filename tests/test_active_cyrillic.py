@@ -10,6 +10,7 @@ from spiralreality_AIT_onepass_aifcore_integrated.integrated.active_cyrillic imp
     ActiveCyrillicSession, HyphenEvidence,
 )
 from spiralreality_AIT_onepass_aifcore_integrated.integrated.cyrillic_adapter import CyrillicSegmenter
+from spiralreality_AIT_onepass_aifcore_integrated.integrated.fitted_lookahead import FittedLookaheadSession
 from spiralreality_AIT_onepass_aifcore_integrated.integrated.onepass_ait import OnePassAIT, StudentTrainingConfig
 
 
@@ -166,3 +167,25 @@ def test_no_repricing_after_eof_and_config_errors(segmenter):
     session = ActiveCyrillicSession(segmenter, EVIDENCE, CFG)
     session.step(StringTextSource("синьо-"))
     assert session.plan().reason == "observed_eof"
+
+
+def test_schedule_only_preserves_fitted_head_on_unknown_forms(segmenter):
+    segmenter._model.student.b_out = 10.0
+    text = "синьо-чорний"
+    control = FittedLookaheadSession(segmenter, EVIDENCE, CFG)
+    result = control.run(StringTextSource(text))
+    assert result["metrics"]["deliberate_acquire_calls"] == 1
+    assert result["tokens"] == [text]
+    assert control._inspect(text)["boundary_probabilities"] == control._inspect(text)["raw_boundary_probabilities"]
+    switched = ActiveCyrillicSession(segmenter, EVIDENCE, CFG)
+    assert switched.run(StringTextSource(text))["tokens"] == ["синьо", "-", "чорний"]
+
+
+def test_read_size_can_change_with_cost(segmenter):
+    evidence = HyphenEvidence.fit([["а-й"]] * 15 + [["синьо-жовтий"]])
+    choices = []
+    for price in (0, .01, .2):
+        session = ActiveCyrillicSession(segmenter, evidence, replace(CFG, char_cost=price))
+        session.step(StringTextSource("синьо-жовтий"))
+        choices.append(session.plan().requested_chars)
+    assert choices == [16, 4, 0]
