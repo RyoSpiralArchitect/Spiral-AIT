@@ -1,0 +1,27 @@
+{
+  "study": "document-rules-v1",
+  "seed": 20261231,
+  "parent_contract": "24d4b3a3ce37a2fd888a8b17540c44a05576e117b9eb79179293c2cf96c37fba",
+  "sources_sha256": "f46d9c466e7eadcce71c7d94089848d51556b1b88c533479cc75b4a2ef33afc1",
+  "pinned": {
+    "reports/slavic-ukrainian-2026-10-29/plan.json": "669b9a07e3b0faff16ef1d451799633b334bba6255f5c54a1f246d28d47ffe25",
+    "reports/active-cyrillic-2026-12-13/complete.json": "8a728bef4f504cf1791c4ab7e1e073891dd624160a74002029028822eb8d28a7",
+    "reports/active-cyrillic-2026-12-13/fitted_lookahead.json": "071ebafe613838b60783de498fa57f7b705f93e2294ca0f4c5508c1e2be044e9"
+  },
+  "rules": {"prior": 0.5, "hazard": 0.005, "confidence": 0.9, "vocabulary": 1024, "min_count": 4},
+  "active": {
+    "initial_chars": 8, "action_chars": [4, 16], "max_window_chars": 96, "context_chars": 32,
+    "max_acquisitions_per_commit": 6, "horizon": 1, "char_cost": 0.002, "call_cost": 0.002,
+    "epistemic_weight": 0.05, "phase_gain": 0.5, "surprise_gain": 0.25, "learn_dynamics": false, "trace_limit": 512
+  },
+  "arms": ["fitted", "lexical", "neutral", "reset", "immediate", "fixed", "adaptive"],
+  "expected_cases": {"iu_unseen": 290, "iu_replay": 51, "parliament": 32, "parliament_dev": 30, "historical": 45, "en": 12, "ja": 12, "zh": 12, "other": 80},
+  "other_per_pool": 16,
+  "bootstrap_samples": 5000,
+  "memory_pairs": 12,
+  "switches": {"pairs": 24, "section_chars": 768, "delivery_chars": 16, "confirmation_stride": 64, "reliability": 0.98},
+  "limits": {"retention_loss": 0.005, "wait_increase": 2.0, "time_ratio": 1.25, "memory_ratio": 1.25,
+             "switch_detection": 0.75, "switch_false_alarm": 0.10, "switch_delay_chars": 384},
+  "protocol": "Compare all eligible internal hyphen cases plus 16 deterministic nonconnector controls per Ukrainian pool and the 36 prior EN/JA/ZH controls. Apply stream updates in original file order to eligible earlier surfaces, including sentences without connectors. Freeze weights and controls. Compare document inference against sentence reset on previously unused IU, requiring positive lower paired document bootstrap F1 difference and fewer connector errors. Separately test priced reads vs immediate with the same document inference, and vs repeated four-character requests. Require no more than half a point loss vs lexical on IU and vs fitted lookahead on both parliamentary groups, plus exact off-script agreement. Keep historical news and previous IU as diagnostics. Time all arms interleaved once, trace Python allocation peaks in a separate replay on the first 12 primary cases. Assess the cost limits relative to same-decoder immediate. A second study uses matched style changes, no change, and identical-input hidden rule changes. No runtime labels in natural data. No tuning or selection. No default changes.",
+  "switch_protocol": "Construct 24 disjoint pairs of 768-character contiguous eligible passages from unseen IU documents and held-out Parliament. Both directions and their stationary controls use the same passages. Test the default hazard, zero hazard, hidden convention swaps without style cues, style changes with a stationary convention, and a distinct explicit confirmation channel in the hidden condition. Detect only confident reversals after a correctly anchored first section. Count every miss including unanchored cases and every stationary control false alarm. Record the first delivered detection, erroneous direction and extra alarms. Thresholds apply per direction and to both stationary controls. No claims of real annotation changes from source splices."
+}
