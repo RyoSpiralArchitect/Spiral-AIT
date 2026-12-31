@@ -1,0 +1,15 @@
+{
+  "study": "contextual-word-roles-diagnostic-v1",
+  "source": "https://github.com/lang-uk/ner-uk",
+  "revision": "7279c5e92e73c8e9b675909af7394dcbeaeffdd7",
+  "subdirectory": "v2.0/data",
+  "files_sha256": "6823bf3ea2113e2e253356bfddc4e88078a1f68115066656606bf22a007f374c",
+  "license": "CC-BY-NC-SA-4.0",
+  "credit": "Chaplynskyi, D. and Romanyshyn, M. (2024). Introducing NER-UK 2.0. UNLP, pp. 23–29. https://aclanthology.org/2024.unlp-1.4/",
+  "roles": ["PERS", "LOC", "ORG", "JOB"],
+  "seed": 20261231, "bootstrap_samples": 5000,
+  "expected": {"documents": [391, 169], "eligible_documents": [380, 160], "tokens": [6241, 3002], "annotations": 21993, "duplicate_spans": 9},
+  "scope": "A diagnostic on supplied entity spans. Use the standard DEV/TEST document split, consume labels only from DEV when fitting, and keep a single unambiguous Ukrainian word at an exact annotated span. Remove all repeated spans among the four selected categories. Do not infer word boundaries from IOB spacing. This corpus is independent of every segmentation comparison. No chain of training between tasks.",
+  "controls": "Compare global role frequencies, shape/suffix/word counts, the same prediction conditioned on the preceding word, and a negative control with that word rotated by one across all test examples in sorted document/offset order. Report all, unseen word types, known word types, known ambiguous types and hyphenated forms. The shuffled condition is offline and never used by the live decoder.",
+  "criterion": "Both the lower paired document bootstrap bound of the macro F1 difference vs word only and vs rotated context must exceed zero on all eligible words. Require nonnegative F1 difference vs word only on unseen forms. Report each class separately. No claim about entity recognition, natural hyphen labels or language comprehension."
+}

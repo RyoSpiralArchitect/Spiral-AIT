@@ -1,0 +1,23 @@
+{
+  "study": "local-meaning-v1",
+  "seed": 20261231,
+  "bootstrap_samples": 5000,
+  "marker_contract": "8c3b715965f4e9e7991a029ab43ee77efaef50669da2107326214e5a2cae4697",
+  "marker_receipt": "4263f7f2dfc8b3188f821b6709d6f11070ec5a31ced5a75bd1f857dd501a5431",
+  "earlier_plans": [
+    "3ff14f083f358d4d82c11a8c19b3a1a70c47d8fd5f7efb38a4b93df2d61d3618",
+    "acbc882768ea120d2941771c9b0d2b493a2b4892732ba435593ec025f04fce51"
+  ],
+  "max_chars": 384,
+  "arms": ["marker", "lexical", "fitted", "surface", "authored", "no_document", "reset", "immediate", "fixed", "adaptive"],
+  "expected_cases": {
+    "iu_new_document": 11, "iu_shared_document": 233, "historical_extra": 29,
+    "iu_unseen": 290, "iu_replay": 51, "parliament": 32, "parliament_dev": 30, "historical": 45,
+    "other": 80, "en": 12, "ja": 12, "zh": 12
+  },
+  "memory_pairs": 12,
+  "limits": {"retention_loss": 0.005, "wait_increase": 2.0, "time_ratio": 1.25, "memory_ratio": 1.25},
+  "scope": "Natural data gets no confirmations. Replay every original case against both archived studies. Score all additional eligible IU and historical sentences with internal hyphens through 384 characters. Exclude prior IDs and surfaces, normalized duplicates, and normalized 64-character overlap with marker training. Use earlier eligible sentences for context in original split order. The new document subset excludes prior document IDs across all IU splits. Cluster shared IDs together across splits.",
+  "fit": "Keep the original base, adapter, marker profile, right-form table, histogram, budgets and source order. The new estimates use the same authored contrast labels across ablations and unlabelled parliamentary training forms for completions. No IU gold enters fitting. Authored policy design follows inspection of earlier replay errors. VESUM supplies optional dictionary roles. Synthetic probes demonstrate behavior only.",
+  "decision": "Primary = 244 newly scored IU sentences, clustered by source document. Require a positive paired 95 percent lower F1 difference and strictly fewer hyphen errors against marker, lexical and surface separately. Report both document strata and require no loss in new documents versus marker. Test adaptive against identical-decoder immediate by the same strict criteria and require fewer optional reads than fixed with at most 0.005 F1 loss. Require no more than 0.005 F1 loss vs fitted in both parliamentary panels, exact off-script and nonconnector agreement, and the wait, median time and traced allocation limits relative to immediate. Timing uses one interleaved pass. Recheck predictions in a separate allocation replay on the first 12 primary cases. Report static profile memory separately. No promotion or tuning on these outcomes."
+}

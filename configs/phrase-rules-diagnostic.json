@@ -1,0 +1,14 @@
+{
+  "study": "phrase-rules-diagnostic-v1",
+  "parent_contract": "30985b713cda229a46c45fa001d657167436a92afab0781a40973dc292f9c886",
+  "parent_receipt": "24238848db30cf1a72123ceaa88fd20ed6c80ff91cf4924a132868609e902ec6",
+  "seed": 20261231, "bootstrap_samples": 5000,
+  "rules": {"min_count": 5, "prior": 0.9, "hazard": 0.00005, "confidence": 0.9, "spelling": true},
+  "max_chars": 640,
+  "extra": {"iu_long": 22, "parliament_long": 39, "historical_long": 3},
+  "arms": ["original", "plain", "extended", "surface", "no_document", "immediate", "fixed", "adaptive"],
+  "limits": {"retention_loss": 0.005, "time_ratio": 1.25, "memory_ratio": 1.25, "wait_increase": 2.0},
+  "change": "Exploratory follow-up after the primary result. Common individual markers and premature convention assignments hurt IU. Require recurring pairs across two training dates, absent from contrast. Start local, weigh ordinary pairs +0.01 and recurring pairs -1.5, reset adjacency each sentence. Separately test spelling cues based on the published historical description. The primary candidate uses only authored roles. Extended adds the optional research dictionary. Original reruns the previously frozen adaptive marker and extended model. Hold completion hypotheses and prices fixed. Surface collapses lexical roles while keeping the fitted structural classes. Plain removes historical spelling signals. No document leaves the local weight at one.",
+  "decision": "Preserve the first study. On the exploratory 244 IU rows require lower paired F1 bound above zero and fewer connector errors against original and surface. Compare new and replayed IU against no document with at most 0.005 F1 loss. Require no loss against original on new long IU, no more than 0.005 F1 loss on each parliamentary group, and identical off-script and other controls. Separately require strict improvement vs immediate on the 244, fewer optional pulls than fixed, no more than 0.005 F1 loss vs fixed, and the original wait, time and allocation limits. Show historical rows separately. No retraining on IU labels, promotion or replacement of earlier gates.",
+  "extra_scope": "All eligible 385 to 640 character IU and historical connector sentences, plus 193 to 640 character connector sentences from the same three held-out parliamentary dates. Retain aligned original surfaces, omit all duplicate groups and training overlaps, and use only earlier eligible sentences within the file and document. Compare new sentences separately. Dates and some documents occurred in earlier studies."
+}

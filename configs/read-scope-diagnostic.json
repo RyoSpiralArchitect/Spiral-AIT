@@ -1,0 +1,11 @@
+{
+  "study": "connector-or-completion-diagnostic-v1",
+  "parent_contract": "8779ae990ea60866963594713cd74d8a6a1c3b058906b3676d1cae0003300ab6",
+  "parent_receipt": "563e39b629f0755197c019b97de49a5f09528627d8244648e73d968e756dd1fe",
+  "parent_summary": "674824da91904d0fc7079984640d8989f64edba87adbd7b461f2840b86cf9e57",
+  "initial_chars": [7, 8, 9, 10],
+  "arms": ["connector", "completion", "bridge_connector", "bridge_completion"],
+  "seed": 20261231, "bootstrap_samples": 5000,
+  "scope": "A final exploratory ablation on all four archived sizes and all 907 sentences after inspecting the offset results. Keep input order, document belief, default odds, weights and all costs fixed. Reuse the sealed both and immediate paths. Run only the two missing cells for each of the two role models. Connector allows optional reads only at a trailing hyphen. Completion allows them only after a partial right word. Always let the controller make mandatory requests. Never consult a future character or a label to decide on a purchase.",
+  "decision": "Report all four arms relative to their matched immediate and both policies. Compare the mean micro F1 paired by source document across four offsets, and count optional reads, total pulls, forced splits, model calls and mean wait separately. For a stable accuracy gain require fewer connector errors at every offset and a positive lower document bootstrap bound. For a useful reduction against both, separately require fewer optional reads and at most 0.005 micro F1 loss at every size. Use each of the original panels, retain all failures and make no default change. No timing comparison or new training."
+}
