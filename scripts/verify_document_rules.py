@@ -38,9 +38,15 @@ def _count(value):
     return type(value) is int and value >= 0
 
 
+def _sha(value):
+    return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
+
+
 def _check_case(case, row, contract):
     key, n, cfg = case["sample_id"], case["characters"], contract["config"]
     require(key == row["sample_id"] and set(row["conditions"]) == set(ARMS), "Missing or misordered case")
+    require(_count(n) and n > 0 and _count(case["index"]) and all(_sha(case[k]) for k in (
+        "sample_id", "source_sha256", "labels_sha256", "document_sha256")), "Malformed source receipt")
     require(_prob(row["before"]) and _prob(row["after"]) and _count(row["prior_characters"]),
             "Bad belief receipt")
     require((case["index"] == 0) == (row["prior_characters"] == 0), "Misplaced document reset")
@@ -51,7 +57,7 @@ def _check_case(case, row, contract):
         require(_count(result["elapsed_ns"]) and result["elapsed_ns"] > 0, "Invalid timing")
         require(("peak_bytes" in result) == (key in contract["memory_cases"])
                 and _count(result.get("peak_bytes", 1)) and result.get("peak_bytes", 1) > 0, "Memory mismatch")
-        require(len(result["prediction_sha256"]) == 64, "Missing prediction digest")
+        require(_sha(result["prediction_sha256"]), "Missing prediction digest")
         for field in ("nonwhite", "hyphen"):
             counts = result[field]
             tp, fp, fn, size = (counts[k] for k in ("tp", "fp", "fn", "positions"))
@@ -71,7 +77,8 @@ def _check_case(case, row, contract):
         if name == "immediate":
             require(not reads, "Immediate stream waited voluntarily")
         for e in reads:
-            require(0 < e["received"] <= e["requested"] <= max(cfg["active"]["action_chars"])
+            require(all(_count(e[k]) for k in ("received", "requested", "offset"))
+                    and 0 < e["received"] <= e["requested"] <= max(cfg["active"]["action_chars"])
                     and 0 < e["offset"] < n and _prob(e["before"]) and _prob(e["after"])
                     and all(type(e[k]) is bool for k in ("internal", "was_error", "is_error", "final_error"))
                     and (e["was_error"] != e["is_error"]) == ((e["before"] >= .5) != (e["after"] >= .5)),
@@ -82,7 +89,7 @@ def _check_case(case, row, contract):
             require("rule" not in result, "Baseline received document evidence")
             continue
         r = result["rule"]
-        require(r["rule_confirmations"] == 0 and _prob(r["lexical_probability"])
+        require(_count(r["rule_confirmations"]) and r["rule_confirmations"] == 0 and _prob(r["lexical_probability"])
                 and all(_count(r[k]) for k in ("rule_words", "rule_updates", "rule_switches"))
                 and r["rule_switches"] <= r["rule_updates"] <= r["rule_words"] <= n,
                 "Invalid convention updates")
@@ -119,15 +126,26 @@ def summarize_switches(records, cfg):
                 events = observation["events"]
                 confirmations = 2 * size // settings["confirmation_stride"] if variant == "confirmed_hidden" else 0
                 require(_prob(observation["middle"]) and _prob(observation["end"]) and _count(observation["updates"])
-                        and observation["confirmations"] == confirmations, "Incorrect detector state")
+                        and observation["updates"] <= 2 * size and _count(observation["confirmations"])
+                        and observation["confirmations"] == confirmations
+                        and len(events) <= observation["updates"] + confirmations, "Incorrect detector state")
                 previous_offset, previous_direction = 0, None
                 for pos, direction, source in events:
-                    require(0 < pos <= 2 * size and pos % settings["delivery_chars"] == 0 and pos >= previous_offset
+                    require(_count(pos) and 0 < pos <= 2 * size and pos % settings["delivery_chars"] == 0
+                            and pos >= previous_offset
                             and direction in ("joined", "lexical") and direction != previous_direction
                             and (source == "text" or (source == "confirmation" and confirmations
                                                       and pos % settings["confirmation_stride"] == 0)),
                             "Invalid alarm direction, provenance or delivery")
                     previous_offset, previous_direction = pos, direction
+                first = [e for e in events if e[0] <= size]
+                for seen, value in ((first, observation["middle"]), (events, observation["end"])):
+                    if seen:
+                        require(_direction(value, threshold) in (None, seen[-1][1]), "Contradictory confident reversal")
+                if variant == "swapped":
+                    require(observation["middle"] == row["stationary"]["middle"]
+                            and first == [e for e in row["stationary"]["events"] if e[0] <= size],
+                            "Different shared prefix")
                 initial = _direction(observation["middle"], threshold) == start
                 anchored += initial
                 calls = [(t, d) for t, d, _ in events if t > size]
@@ -225,14 +243,26 @@ def audit(directory, *, create=False, check_sources=True):
     contract, cfg = plan["contract"], plan["contract"]["config"]
     require(_hash(contract) == plan["contract_sha256"] == receipt["contract_sha256"], "Different contract")
     require(cfg == read(CONFIG) and cfg["arms"] == list(ARMS), "Changed protocol")
-    require(read(PARENT / "plan.json")["contract_sha256"] == cfg["parent_contract"], "Parent mismatch")
+    parent = read(PARENT / "plan.json")
+    prior = read(PARENT / "complete.json")
+    require(_hash(parent["contract"]) == parent["contract_sha256"] == cfg["parent_contract"]
+            == prior["contract_sha256"], "Parent mismatch")
+    require(receipt["unchanged_model_sha256"] == prior["model_sha256"] and
+            contract["inputs"]["training_sha256"] == parent["contract"]["train_sha256"],
+            "Different parent model or training set")
+    sections = contract["section_hashes"]
+    require(len(sections) == cfg["switches"]["pairs"] and all(
+        set(pair) == {"lexical", "joined"} and all(len(part) == 2 and all(map(_sha, part))
+        for part in pair.values()) for pair in sections), "Incomplete switch panel")
+    require(len({x for p in sections for a in p.values() for x in a}) == 4 * len(sections),
+            "Repeated switch section")
     require(digest((ROOT / "configs/document-rule-sources.json").read_bytes()) == cfg["sources_sha256"],
             "Changed source manifest")
     require(receipt["style_sha256"] == contract["inputs"]["style_sha256"], "Style profile changed")
     files = {**cfg["pinned"], **(contract["sources"] if check_sources else {})}
     for path, expected in files.items():
         require(digest((ROOT / path).read_bytes()) == expected, "Source mismatch " + path)
-    require(digest((PARENT / "paired_scores.jsonl.gz").read_bytes()) == read(PARENT / "complete.json")["paired_sha256"],
+    require(digest((PARENT / "paired_scores.jsonl.gz").read_bytes()) == prior["paired_sha256"],
             "Changed parent scores")
     payload = (directory / "paired_scores.jsonl.gz").read_bytes()
     require(digest(payload) == receipt["scores_sha256"], "Changed score archive")
