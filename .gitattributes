@@ -16,3 +16,5 @@ reports/retention-guard-2026-11-01/*.json linguist-generated=true
 reports/retention-guard-2026-11-01/*.jsonl linguist-generated=true
 reports/cyrillic-adapter-2026-12-13/*.json linguist-generated=true
 reports/cyrillic-adapter-2026-12-13/*.jsonl.gz linguist-generated=true
+reports/local-meaning-2026-12-31/*.json linguist-generated=true
+reports/local-meaning-2026-12-31/*.jsonl.gz linguist-generated=true
