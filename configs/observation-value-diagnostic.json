@@ -1,0 +1,13 @@
+{
+  "study": "visible-prefix-value-diagnostic-v1",
+  "parent_contract": "83f09d35515470ed590967ae15e232cca9d728433d8d483a0e63574bb7c5c486",
+  "parent_receipt": "a1554f634d074310be7383440e74f734465bc4708f41da05705cffeeda26db0f",
+  "role_contract": "9b5f1237e33f3e31e1aae64d727ac449d1cac994a819ebba32bab1a4b66ea3d4",
+  "seed": 20261231, "bootstrap_samples": 5000,
+  "max_chars": 1536, "trace_limit": 4096,
+  "arms": ["original", "odds_only", "value_only", "no_document", "surface", "bridge", "immediate", "fixed", "adaptive"],
+  "limits": {"retention_loss": 0.005, "time_ratio": 1.25, "memory_ratio": 1.25, "wait_increase": 2.0},
+  "scope": "A second exploratory comparison on 901 prior cases plus six unscored IU sentences above 640 characters. Restore exact old contexts on all replayed cases. The extra rows use earlier same-file context up to 1536 characters. Increase only the trace capacity for all arms. Keep every failure from the primary and first follow-up. No tuning on new long labels.",
+  "change": "Cross the 2:1 and 9:1 local odds with current-action loss vs prefix information. Set 9:1 so a joined style needs 90 percent probability for equal weight. For the information arm, compare minimum loss before and after each distinguishable normalized suffix group, pool unknowns in a single bucket, and keep the original call and character prices. Immediate, fixed, no document and surface use the same 9:1 rule and visible-prefix price where relevant. Bridge alone adds a role model trained on NER-UK development words after excluding any document with a shared whitespace-stripped 64-character span. It never uses the NER-UK test labels.",
+  "decision": "Report both IU and the three parliamentary slices individually. Require fewer optional reads vs odds only, fewer vs fixed, at most 0.005 F1 loss vs odds only, fixed and local only, positive paired 95 percent lower difference and fewer connector errors vs immediate and surface on 244 replayed IU sentences. Require at most 0.005 loss vs original in each parliamentary group, unchanged controls and the previous cost limits vs immediate. Quantify the bridge separately. Report the six new sentences as a stress test. No production decision."
+}
