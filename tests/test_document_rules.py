@@ -252,3 +252,99 @@ def test_reject_unfinished_or_unrelated_state(segmenter):
     partial = RULES.observe(RULES.initial(), "так").state
     with pytest.raises(ValueError):
         DocumentCyrillicSession(segmenter, EVIDENCE, RULES, CFG, state=partial)
+
+
+def test_confirming_a_reversal_only_changes_pending_tokens(segmenter):
+    rules = DocumentRules({}, prior=.01, hazard=.1)
+    cfg = replace(CFG, initial_chars=16)
+    session = DocumentCyrillicSession(segmenter, EVIDENCE, rules, cfg)
+    source = StringTextSource("так Київ-Львів")
+    session.step(source)
+    emitted = []
+    while not session.pending_text.startswith("Київ"):
+        assert session.plan().action == "Commit"
+        emitted.extend(session.step(source)["tokens"])
+    committed = tuple(emitted)
+    old = session.plan()
+    before = session.belief
+    update = session.confirm(rule="lexical", observation_id=4, reliability=.999)
+    assert session.belief.characters == before.characters and update.changes[0].source == "confirmation"
+    assert session.belief.words == before.words and session.belief.updates == 0
+    with pytest.raises(ValueError, match="stale"):
+        session.execute(old)
+    with pytest.raises(ValueError):
+        session.confirm(rule="joined", observation_id=4)
+    remaining = session.run(source)
+    assert remaining["tokens"] == ["Київ", "-", "Львів"]
+    assert tuple(emitted) == committed and "".join(emitted) == "так "
+    assert "".join(emitted + remaining["tokens"]) == "так Київ-Львів"
+    assert session.belief.switches == 1
+
+
+@pytest.mark.parametrize("word,expect", [("жо", "Acquire"), ("ЖО", "Acquire"), ("чу", "Commit")])
+def test_known_prefix_controls_only_optional_reads(segmenter, word, expect):
+    from spiralreality_AIT_onepass_aifcore_integrated.integrated.prefix_lookahead import PrefixLookaheadSession
+
+    prefix = "синьо-" + word
+    cfg = replace(CFG, initial_chars=len(prefix))
+    text = prefix + "втий"
+    rules = DocumentRules({}, prior=.99)
+    reference = DocumentCyrillicSession(segmenter, EVIDENCE, rules, cfg)
+    check = PrefixLookaheadSession(segmenter, EVIDENCE, rules, cfg)
+    ref_source, source = StringTextSource(text), StringTextSource(text)
+    reference.step(ref_source)
+    check.step(source)
+    assert reference.plan().reason == "modeled_value_of_context"
+    frozen = deepcopy(check.metrics)
+    decision = check.plan()
+    assert decision.action == expect and decision == check.plan() and check.metrics == frozen
+    if expect == "Commit":
+        assert decision.reason == "no_joined_completion" and decision.requested_chars == 0
+        assert [c.action for c in decision.candidates] == ["Commit"]
+    else:
+        assert decision == reference.plan()
+    result = check.run(source)
+    assert result["done"] and "".join(result["tokens"]) == text
+    assert (result["metrics"]["no_joined_completion"] > 0) == (expect == "Commit")
+
+
+def test_prefix_filter_keeps_unseen_neighbor_and_schedule_controls(segmenter):
+    from spiralreality_AIT_onepass_aifcore_integrated.integrated.prefix_lookahead import PrefixLookaheadSession
+
+    for mode in ("adaptive", "immediate", "fixed"):
+        a = DocumentCyrillicSession(segmenter, EVIDENCE, RULES, CFG, mode=mode)
+        b = PrefixLookaheadSession(segmenter, EVIDENCE, RULES, CFG, mode=mode)
+        for instance in (a, b):
+            instance.step(StringTextSource("синьо-чорний"))
+        assert a.plan() == b.plan()
+        assert a.belief == b.belief
+        assert b.metrics["no_joined_completion"] == 0
+
+
+def test_repeated_streams_preserve_boundaries_on_budget_pressure(segmenter):
+    rng = random.Random(9134)
+    samples = ("так", "ні", "i", "阿", "ї", "Львів", "4", "жовтий", "пʼять", "𐐒", "̈", " ", "-", "‐", "‑", ".")
+    for _ in range(10):
+        text = "".join(rng.choice(samples) for _ in range(rng.randint(9, 28)))
+        cfg = replace(CFG, initial_chars=rng.randint(1, 7), max_window_chars=12,
+                      context_chars=rng.randrange(7), max_acquisitions_per_commit=rng.randint(1, 3),
+                      action_chars=(1, 4), trace_limit=4)
+        expected = RULES.observe(RULES.initial(), text, end=True)
+        for mode in ("adaptive", "immediate", "fixed"):
+            session = DocumentCyrillicSession(segmenter, EVIDENCE, RULES, cfg, mode=mode)
+            source = StringTextSource(text)
+            built = ""
+            for step in range(2 * len(text) + 2):
+                previous = session.belief
+                plan = session.plan()
+                assert previous == session.belief and session.plan() == plan
+                response = session.execute(plan, source)
+                built += "".join(response["tokens"])
+                assert text.startswith(built + session.pending_text)
+                assert session.belief.characters == len(built + session.pending_text)
+                if plan.action != "Acquire":
+                    assert previous == session.belief
+                if response["done"]:
+                    break
+            assert built == text and session.belief == expected.state
+            assert session.metrics["max_window_chars_seen"] <= cfg.max_window_chars
