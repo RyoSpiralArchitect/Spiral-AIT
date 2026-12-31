@@ -25,6 +25,20 @@ jobs:
           python scripts/verify_cyrillic_report.py --scores-only
           python scripts/verify_active_cyrillic.py --scores-only
           python scripts/diagnose_fitted_lookahead.py
+          # Includes the primary document study and both follow-up comparisons.
+          python scripts/verify_document_reads.py --scores-only
+          python scripts/diagnose_document_feedback.py --scores-only
+      - name: Check document sessions with both optional boundary modules
+        run: |
+          python -m pip install "pybind11>=2.12,<4"
+          cmake -S native/cpp -B /tmp/ait-boundary -DSPIRAL_ENABLE_CUDA=OFF \
+            -Dpybind11_DIR="$(python -m pybind11 --cmakedir)" \
+            -DPYBIND11_FINDPYTHON=ON -DPython_EXECUTABLE="$(command -v python)"
+          cmake --build /tmp/ait-boundary --target spiral_boundary_cpp spiral_boundary_gpu --parallel 2
+          export PYTHONPATH=/tmp/ait-boundary
+          python -c "import spiral_boundary_cpp, spiral_boundary_gpu"
+          python -m pytest -q tests/test_document_native.py tests/test_document_rules.py \
+            tests/test_document_profiles.py tests/test_boundary.py
       - name: Build distributions
         run: python -m build
       - name: Verify installed wheel outside the source tree
@@ -157,4 +171,19 @@ jobs:
           from spiralreality_AIT_onepass_aifcore_integrated.integrated.fitted_lookahead import FittedLookaheadSession
           control = FittedLookaheadSession(fitted, evidence).run(StringTextSource(stream))
           assert control["done"] and "".join(control["tokens"]) == stream
+          from spiralreality_AIT_onepass_aifcore_integrated.integrated.document_rules import DocumentRules
+          from spiralreality_AIT_onepass_aifcore_integrated.integrated.document_session import DocumentCyrillicSession
+          from spiralreality_AIT_onepass_aifcore_integrated.integrated.marker_rules import fit_marker_rules
+          from spiralreality_AIT_onepass_aifcore_integrated.integrated.prefix_lookahead import PrefixLookaheadSession
+          rules = fit_marker_rules([["шановні " * 8], ["шановні " * 8]], ["вітер " * 15])
+          rules = DocumentRules.from_state(json.loads(json.dumps(rules.export_state())))
+          for session_type in (DocumentCyrillicSession, PrefixLookaheadSession):
+              state = rules.initial()
+              for text in ("Шановні " * 6, "Вітер " * 12 + stream):
+                  session = session_type(fitted, evidence, rules, state=state)
+                  result = session.run(StringTextSource(text))
+                  assert result["done"] and "".join(result["tokens"]) == text
+                  assert session.belief == rules.observe(state, text, end=True).state
+                  state = session.belief
+              assert state.switches == 1 and state.anchor == "lexical"
           PY

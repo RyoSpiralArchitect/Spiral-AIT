@@ -1,0 +1,11 @@
+{
+  "study": "document-markers-diagnostic-v1",
+  "parent_contract": "babafcca9356dd5b1d7178484485a374eee8eef4549f2e2e8a7296c8b16f3942",
+  "arms": ["reset", "immediate", "fixed", "adaptive"],
+  "extra_pairs": 13,
+  "min_length": 4,
+  "lift": 4.0,
+  "corrupted_confirmation_numbers": [4, 16],
+  "selection": "After observing the weak initial style assignments and preliminary segmentation loss, fit two pooled word bins from the original training groups and contrast. Require recurrence in two training dates and exclude short words from the marker bin. Keep the prior, hazard, confidence, temperature, cap, total vocabulary, data, heads, read budgets and outcome thresholds. Reuse all natural cases as exploratory. No model selection or replacement of the primary decision.",
+  "switch_protocol": "Replay 24 matched pairs, then take the remaining 13 eligible IU documents and the next 13 parliamentary pairs in the same digest order. These are disjoint from the initial switch stimuli, but use the same source pools as the natural study. Repeat both directions with the two text profiles, zero hazard and identical-input controls. Separate confirmation-only streams use the same signal schedule, both switched and stable labels, either clean or with the fourth confirmation in each section inverted. Count all unanchored cases as misses. Never use confirmations on natural data."
+}

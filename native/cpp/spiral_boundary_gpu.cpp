@@ -1,6 +1,8 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
+#include "boundary_state.h"
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -17,10 +19,7 @@ namespace py = pybind11;
 
 namespace {
 
-struct PairStats {
-    double boundary = 0.0;
-    double total = 0.0;
-};
+using spiral::PairStats;
 
 const std::unordered_set<std::string> kExplicitWhitespace = {
     std::string(u8"\u200b"),
@@ -272,7 +271,7 @@ std::string select_default_device(const std::vector<std::string> &devices) {
     return first_non_cpu_device(devices);
 }
 
-class CppBoundaryStudent {
+class CppBoundaryStudent : public spiral::BoundaryState {
    public:
     CppBoundaryStudent() : available_devices_(compute_available_devices()) {
         device_ = select_default_device(available_devices_);
@@ -285,7 +284,7 @@ class CppBoundaryStudent {
             threshold_ = py::float_(cfg["boundary_threshold"]);
         }
         if (cfg.contains("compiled_smoothing")) {
-            smoothing_ = std::max(1e-6, py::float_(cfg["compiled_smoothing"]));
+            smoothing_ = std::max(1e-6, py::cast<double>(cfg["compiled_smoothing"]));
         }
         if (cfg.contains("fallback_bias")) {
             fallback_bias_ = py::float_(cfg["fallback_bias"]);
@@ -302,6 +301,10 @@ class CppBoundaryStudent {
     void attach_phase(const py::object &phase) { phase_ref_ = phase; }
 
     void attach_encoder(const py::object &encoder) { encoder_ref_ = encoder; }
+
+    static py::object deepcopy(py::object self, py::dict memo) {
+        return copy_boundary<CppBoundaryStudent>(self, memo);
+    }
 
     py::dict train(const py::sequence &texts, const py::sequence &segments, const py::dict &cfg) {
         configure(cfg);
@@ -387,49 +390,25 @@ class CppBoundaryStudent {
     }
 
     py::dict export_state() const {
-        py::dict state;
-        py::dict stats_dict;
-        for (const auto &entry : pair_stats_) {
-            py::dict values;
-            values["boundary"] = entry.second.boundary;
-            values["total"] = entry.second.total;
-            stats_dict[py::str(entry.first)] = values;
-        }
-        state["pair_stats"] = stats_dict;
-        state["bias"] = bias_;
-        state["threshold"] = threshold_;
-        state["smoothing"] = smoothing_;
+        auto state = export_boundary_state();
         state["device"] = device_;
         state["backend"] = backend_kind_;
         return state;
     }
 
     void load_state(const py::dict &state) {
-        reset_state();
-        py::dict stats_dict = py::dict(state.get("pair_stats", py::dict()));
-        for (auto item : stats_dict) {
-            std::string key = py::str(item.first);
-            py::dict values = py::dict(item.second);
-            PairStats stats;
-            stats.boundary = py::float_(values.get("boundary", 0.0));
-            stats.total = py::float_(values.get("total", 0.0));
-            pair_stats_.emplace(std::move(key), stats);
-        }
-        bias_ = py::float_(state.get("bias", bias_));
-        threshold_ = py::float_(state.get("threshold", threshold_));
-        smoothing_ = py::float_(state.get("smoothing", smoothing_));
-        std::string loaded_device = py::str(state.get("device", device_));
+        restore_boundary_state(state);
+        std::string loaded_device = py::str(state.attr("get")("device", device_));
         const std::string resolved = resolve_device_request(available_devices_, loaded_device, false);
         if (!resolved.empty()) {
             device_ = resolved;
         } else if (is_device_available(loaded_device)) {
             device_ = loaded_device;
         }
-        compute_bias();
     }
 
     py::tuple available_devices() const {
-        return py::cast(available_devices_);
+        return py::tuple(py::cast(available_devices_));
     }
 
     std::string preferred_device() const {
@@ -578,28 +557,19 @@ class CppBoundaryStudent {
         threshold_ = std::clamp((mean_boundary_rate_ + threshold_) / 2.0, 0.2, 0.8);
     }
 
-    std::unordered_map<std::string, PairStats> pair_stats_;
-    double bias_ = 0.0;
-    double threshold_ = 0.55;
-    double smoothing_ = 0.5;
-    double fallback_bias_ = 0.12;
-    double total_pairs_ = 0.0;
-    double boundary_pairs_ = 0.0;
-    double mean_boundary_rate_ = 0.0;
     std::string device_ = "cpu";
     std::string preferred_device_;
     std::string backend_kind_ = kBackendKind;
     std::vector<std::string> available_devices_;
-    py::object phase_ref_;
-    py::object encoder_ref_;
 };
 
 }  // namespace
 
 PYBIND11_MODULE(spiral_boundary_gpu, m) {
     m.doc() = "SpiralReality boundary detector (accelerator-capable stub) implemented in C++";
-    py::class_<CppBoundaryStudent>(m, "CppBoundaryStudent")
+    py::class_<CppBoundaryStudent>(m, "CppBoundaryStudent", py::module_local())
         .def(py::init<>())
+        .def("__deepcopy__", &CppBoundaryStudent::deepcopy, py::arg("memo"))
         .def("configure", &CppBoundaryStudent::configure, py::arg("cfg"))
         .def("attach_phase", &CppBoundaryStudent::attach_phase, py::arg("phase"))
         .def("attach_encoder", &CppBoundaryStudent::attach_encoder, py::arg("encoder"))
@@ -614,7 +584,7 @@ PYBIND11_MODULE(spiral_boundary_gpu, m) {
 
     auto devices = compute_available_devices();
     const std::string default_device = select_default_device(devices);
-    py::tuple devices_tuple = py::cast(devices);
+    py::tuple devices_tuple(py::cast(devices));
     m.attr("BACKEND_KIND") = kBackendKind;
     m.attr("DEFAULT_DEVICE") = default_device;
     m.attr("AVAILABLE_DEVICES") = devices_tuple;

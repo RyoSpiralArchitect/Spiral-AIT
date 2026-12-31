@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "sources": {
+    "contrast": {
+      "base": "https://huggingface.co/datasets/hausmer/ukr-wiki-events/resolve",
+      "revision": "95f768bf8b0ed1db026d0550a7c1710f3fc52bc8",
+      "license": "CC-BY-SA-4.0",
+      "usage": "Style counts on long Cyrillic outputs. Source descriptions and prompts are heterogeneous. No task labels or prompts used. Attribute hausmer and Ukrainian Wikipedia contributors.",
+      "cache": "document-rule-sources",
+      "files": {
+        "README.md": [2011, "5d4dc02a1ca81e07fbdd0ce7e6ec62ba3bf9a2ea1d7480f5da52fc6c01379ceb"],
+        "data/train.jsonl": [2223976, "371988239fa82b7109fc2d48b3ca69b9a8b07c3c6cd3b325abbf1eb6cdc4348d"]
+      }
+    },
+    "iu": {
+      "base": "https://raw.githubusercontent.com/UniversalDependencies/UD_Ukrainian-IU",
+      "revision": "0d5ed088e959ccfbd933d768114d8503c32c9b37",
+      "license": "CC-BY-NC-SA-4.0",
+      "usage": "Evaluation only. No training or selection on any IU split. Credit Institute for Ukrainian and IU contributors. The previous retention manifest pins the license, README and test file.",
+      "cache": "retention-ood/uk",
+      "files": {
+        "uk_iu-ud-train.conllu": [13165569, "f7282b32c72a2c6f304f1df13572b7dd9bff370d3da0abf726da00f6a15d1b14"]
+      }
+    },
+    "historical": {
+      "base": "https://raw.githubusercontent.com/UniversalDependencies/UD_Ukrainian-Zhelekhivka",
+      "revision": "59421982beebe92fd69913e67dfb39cbb86ccc7e",
+      "license": "CC-BY-SA-4.0",
+      "usage": "Evaluation only. Credit Maria Shvedova, Arsenii Lukashevskyi and the Ukrainian Zhelekhivka contributors.",
+      "cache": "ud-uk-ood",
+      "files": {
+        "README.md": [3423, "7b2b29a2c5ad292fc0bb81bc555d1890001724cc64fca0d31f13460527fc9276"],
+        "LICENSE.txt": [202, "899b1804a12ebc090b96339614eede1b64b686721b650a71430b55b5235f7f79"],
+        "uk_zhelekhivka-ud-test.conllu": [1037989, "ad95c623f7d792b1229657a9de0053e827dce353896ee12e60d8d7dcf9c01a84"]
+      }
+    }
+  }
+}
