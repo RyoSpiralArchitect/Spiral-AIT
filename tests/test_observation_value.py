@@ -122,3 +122,77 @@ def test_score_validation_rejects_bad_risk_and_changed_prior():
         check_replay({}, {**row, "before": .8}, {}, previous)
     with pytest.raises(ValueError, match="decisions"):
         check_replay({}, {**row, "conditions": {"original": {"reads": [], "offers": 1}}}, {}, previous)
+
+
+def test_unlabelled_observations_change_completion_support_only(setup):
+    base, evidence, _ = setup
+    alone, seen = demo.tiny_profile(), demo.tiny_profile(observed_forms=True)
+    assert alone.counts == seen.counts and alone.lexicon == seen.lexicon
+    assert alone.completions != seen.completions
+    def names(model):
+        return [demo.replay(base, evidence, model, "готель", initial_chars=n)["tokens"][-1]
+                for n in (7, 8, 9, 10)]
+    assert names(seen) == [demo.PROBE] * 4
+    assert names(alone).count(demo.PROBE) == 1
+
+
+def test_read_diagnostic_excludes_undelivered_suffix():
+    from scripts.benchmark_delivery_offsets import visible_right_length
+    event = {"focus_offset": 4, "received_chars": 9, "acquired_chars": 4}
+    for future in ("Львів", " сума"):
+        assert visible_right_length(event, "Київ-" + future) == 0
+    assert visible_right_length({**event, "received_chars": 10}, "Київ-Львів") == 1
+    assert visible_right_length({**event, "received_chars": 10, "focus_offset": 5}, "Київ-Львів") == 1
+    with pytest.raises(ValueError):
+        visible_right_length(event, "Київ та область")
+
+
+def test_offline_schedule_knows_only_the_prior():
+    from scripts.verify_delivery_offsets import effects, route
+    choices = {"bridge": 1, "bridge_immediate": 2, "adaptive": 3, "immediate": 4}
+    for p, expected in ((.1, (1, 3)), (.11, (2, 4)), (.9, (2, 4))):
+        selected = route({"before": p, "after": 1-p, "conditions": choices})["conditions"]
+        assert (selected["bridge_joined_only"], selected["joined_only"]) == expected
+        assert "joined_only" not in choices
+    first = {"offset": 4, "was_error": True, "final_error": False}
+    score = {"reads": [first, {**first, "was_error": False}], "visible": [0, 4],
+             "prices": [[.1, .099], [.4, .1]]}
+    by_type = effects([{"before": .1, "conditions": {"adaptive": score}}], "adaptive")
+    assert by_type["trailing_hyphen"] == dict(reads=1, gaps=1, corrected=1, harmed=0,
+                                             below_one_short_request=1, joined_prior=1)
+    assert by_type["partial_word"] == {"reads": 1}
+
+
+def test_paired_resampling_keeps_a_document_together_across_offsets():
+    from scripts.verify_delivery_offsets import COMPARISONS, paired
+    arms = sorted({arm for pair in COMPARISONS.values() for arm in pair})
+    def result(errors):
+        return {"nonwhite": dict(tp=1, fp=errors, fn=0), "hyphen": dict(fp=errors, fn=0)}
+    def record(doc, wrong):
+        return {"document_sha256": doc, "conditions": {
+            a: result(int(wrong == a.endswith("immediate"))) for a in arms}}
+    spec = dict(seed=20261231, arms=arms, bootstrap_samples=500)
+    a = [record("x", True), record("y", False)]
+    b = [record("x", False), record("y", True)]
+    stats = paired([a, b, b, a], spec)
+    assert stats["documents"] == 2
+    assert stats["comparisons"]["price"]["paired_95_percent"] == pytest.approx((0, 0))
+    assert not stats["comparisons"]["price"]["stable"]
+    same = [record("x", True), record("y", True)]
+    assert paired([same] * 4, spec)["comparisons"]["price"]["stable"]
+
+
+def test_one_source_document_across_short_and_long_archives():
+    from scripts.delivery_documents import crosswalk
+    from scripts.verify_delivery_offsets import source_documents
+    cases = [{"group": "parliament" + suffix, "sample_id": f"id{i}", "source_sha256": str(i),
+              "labels_sha256": str(i), "document_sha256": f"old{i}", "characters": 10+i}
+             for i, suffix in enumerate(("", "_long"))]
+    table = {c["sample_id"]: ({**c, "source_id": "uk", "document_id": "one"},) for c in cases}
+    links = crosswalk(cases, table)
+    assert len(set(source_documents(cases, links).values())) == 1
+    with pytest.raises(ValueError, match="membership"):
+        source_documents(cases, {**links, "aliases": {}})
+    table["id1"][0]["source_sha256"] = "changed"
+    with pytest.raises(ValueError, match="Mismatched"):
+        crosswalk(cases, table)

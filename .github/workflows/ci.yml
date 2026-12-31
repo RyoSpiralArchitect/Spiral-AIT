@@ -28,8 +28,8 @@ jobs:
           # Includes the primary document study and both follow-up comparisons.
           python scripts/verify_document_reads.py --scores-only
           python scripts/diagnose_document_feedback.py --scores-only
-          # Includes the local relation, marker, phrase and word role comparisons.
-          python scripts/verify_observation_value.py --scores-only
+          # Includes pricing, local relations, markers, phrases and word roles.
+          python scripts/verify_delivery_offsets.py --scores-only
       - name: Check document sessions with both optional boundary modules
         run: |
           python -m pip install "pybind11>=2.12,<4"

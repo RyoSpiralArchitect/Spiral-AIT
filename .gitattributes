@@ -21,3 +21,4 @@ reports/local-meaning-2026-12-31/*.jsonl.gz linguist-generated=true
 reports/local-meaning-2026-12-31/phrases/* linguist-generated=true
 reports/local-meaning-2026-12-31/roles/* linguist-generated=true
 reports/local-meaning-2026-12-31/value/* linguist-generated=true
+reports/local-meaning-2026-12-31/offsets/* linguist-generated=true
