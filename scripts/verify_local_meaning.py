@@ -52,7 +52,7 @@ def _local(arm, score, active):
             require(residual < risk and total < risk, "Adaptive purchase without positive value")
 
 
-def check_case(case, row, contract):
+def check_case(case, row, contract, *, common_arm="marker", separate=("reset",), initial=.5):
     cfg, active = contract["config"], contract["active"]
     n, key = case["characters"], case["sample_id"]
     require(row["sample_id"] == key and set(row["conditions"]) == set(cfg["arms"]), "Incomplete pair")
@@ -60,9 +60,9 @@ def check_case(case, row, contract):
             and _count(n) and 1 < n <= cfg["max_chars"] and _count(case["index"]), "Invalid sample")
     require(_prob(row["before"]) and _prob(row["after"]) and _count(row["prior_characters"])
             and (case["index"] == 0) == (row["prior_characters"] == 0)
-            and (case["index"] or row["before"] == .5), "Bad prior evidence")
+            and (case["index"] or row["before"] == initial), "Bad prior evidence")
     targets = {}
-    common = row["conditions"]["marker"]["rule"]
+    common = row["conditions"][common_arm]["rule"]
     for arm, score in row["conditions"].items():
         require(_sha(score["prediction_sha256"]) and _count(score["elapsed_ns"]) and score["elapsed_ns"]
                 and ("peak_bytes" in score) == (key in contract["memory_cases"])
@@ -98,7 +98,7 @@ def check_case(case, row, contract):
         require(_count(r["rule_confirmations"]) and r["rule_confirmations"] == 0 and _prob(r["lexical_probability"])
                 and all(_count(r[k]) for k in ("rule_words", "rule_updates", "rule_switches"))
                 and r["rule_switches"] <= r["rule_updates"] <= r["rule_words"] <= n, "Bad style update")
-        if arm != "reset":
+        if arm not in separate:
             require(r == common and r["lexical_probability"] == row["after"] and
                     (r["rule_updates"] or row["before"] == row["after"]), "Chunk-dependent final belief")
         if arm not in REFERENCE:
