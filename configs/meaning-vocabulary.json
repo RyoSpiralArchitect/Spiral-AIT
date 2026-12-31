@@ -1,0 +1,61 @@
+{
+  "base": "https://raw.githubusercontent.com/brown-uk/dict_uk",
+  "revision": "d97a9f1edb2159dcfe9314af5e9e6ddb0ea0491c",
+  "credit": "Rysin, A., Starko, V. Large Electronic Dictionary of Ukrainian (VESUM). Version 6.7.8. 2005-2026. https://vesum.nlp.net.ua/",
+  "license": "CC-BY-NC-SA-4.0",
+  "usage": "Optional research vocabulary. Keep source material and derived entries local. No automatic download, bundled vocabulary or software from the upstream project.",
+  "files": {
+    "README.md": [
+      6398,
+      "700cae6ffd96b2dcb5344dd6e30201b6c81c829913f1bc7bf249360a84be80f6"
+    ],
+    "data/dict/base-composite.lst": [
+      16034,
+      "fb3a5ae52a47c0d09363c1a98fecb3871de911eb0796d328dca69d1dbac7277c"
+    ],
+    "data/dict/base-compound.lst": [
+      27628,
+      "6d42022538a8426b068b2dca32a0c3c8b6775ff043cbfa82889b5f649d848075"
+    ],
+    "data/dict/base.lst": [
+      9949986,
+      "e37bbed0d0365c30a8184ec8cc2e9ee45e2004a4d363d672c47d2714658f634f"
+    ],
+    "data/dict/colors.lst": [
+      33418,
+      "1d4c057f6c0b9c124b112cc22c2a0a11ba1e9232c13175ccf21ae01dad653bf7"
+    ],
+    "data/dict/geo-other.lst": [
+      343298,
+      "55be7dcacc076b81b022fcac98a221b174b41c7643dbb1ee83169ad8731be6d7"
+    ],
+    "data/dict/geo-ukr-koatuu.lst": [
+      784450,
+      "7d7522a0a2b900318fb4134d7b7629ee49a2269a97502b73c5c104ceb2f7dd62"
+    ],
+    "data/dict/names-other.lst": [
+      63886,
+      "3850e9fcff323552e21ad5bb8beaab378cd77d2d8b53fad5533def161db9575a"
+    ],
+    "data/dict/pronouns.lst": [
+      48272,
+      "0dfded154c896863f82b69d3cf37dab1a142b7b33e45084c084715a58563a99a"
+    ],
+    "data/sem/adj.csv": [
+      639997,
+      "aee91873f9482e626ae69a63bb61470cde556218f4a1d832062987bea8689a23"
+    ],
+    "data/sem/adv.csv": [
+      30471,
+      "5ab6a79ed33068c77ee8c595f575e72c5a587b00384d4c04a8bfc91c5836c1a6"
+    ],
+    "data/sem/noun.csv": [
+      2104102,
+      "37f9b83dbee74cceaca6571c01a5ed6226c0947edcb9b625c828dbc8f92c2137"
+    ],
+    "data/sem/numr.csv": [
+      4846,
+      "c91ff4776e723f2aa18dc7c6e667395c2fe796689e47acf297478c0e359fa1ec"
+    ]
+  }
+}
