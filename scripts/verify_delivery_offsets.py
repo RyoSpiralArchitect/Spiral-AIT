@@ -98,7 +98,7 @@ def cell(rows, arm):
     return {k: v for k, v in stats.items() if k not in ("median_ms", "total_seconds")}
 
 
-def paired(offsets, spec):
+def paired(offsets, spec, comparisons=COMPARISONS):
     """Resample documents once per draw, preserving pairs and all four sizes."""
     documents = sorted({r["document_sha256"] for r in offsets[0]})
     index = {name: i for i, name in enumerate(documents)}
@@ -123,7 +123,7 @@ def paired(offsets, spec):
     observed = scores(full)
     means = scores(samples).mean(axis=1)
     results = {}
-    for label, (a, b) in COMPARISONS.items():
+    for label, (a, b) in comparisons.items():
         i, j = arms.index(a), arms.index(b)
         errors = (full[:, i, 3] - full[:, j, 3]).tolist()
         difference = observed[:, i] - observed[:, j]

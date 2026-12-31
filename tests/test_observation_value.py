@@ -196,3 +196,59 @@ def test_one_source_document_across_short_and_long_archives():
     table["id1"][0]["source_sha256"] = "changed"
     with pytest.raises(ValueError, match="Mismatched"):
         crosswalk(cases, table)
+
+
+def test_read_stages_answer_different_questions(setup):
+    base, evidence, _ = setup
+    m = demo.tiny_profile(observed_forms=True)
+    def run(scope, n):
+        return demo.replay(base, evidence, m, "готель", initial_chars=n, read_scope=scope)
+    for n, helpful, other in ((12, "connector", "completion"), (7, "completion", "connector")):
+        both = run("both", n)
+        yes, no = run(helpful, n), run(other, n)
+        assert yes["reads"] and no["skipped"]
+        assert all(offer["prefix"].endswith("-") == (helpful == "connector") for offer in yes["offers"])
+        assert all(offer["prefix"].endswith("-") == (other == "connector") for offer in no["offers"])
+        assert both["lexical_after"] == yes["lexical_after"] == no["lexical_after"]
+    assert run("completion", 7)["tokens"][-1] == demo.PROBE
+    assert run("connector", 7)["tokens"][-1] != demo.PROBE
+    assert demo.replay(*setup, "готель", read_scope="connector")["tokens"][-1] == demo.PROBE
+    assert demo.replay(*setup, "готель", read_scope="completion")["tokens"][-1] == "-Львів"
+    with pytest.raises(ValueError, match="connector"):
+        run("unknown", 7)
+
+
+@pytest.mark.parametrize("scope", ["both", "connector", "completion"])
+def test_scopes_leave_mandatory_reads_and_private_belief_intact(setup, scope):
+    from spiralreality_AIT_onepass_aifcore_integrated.integrated.selective_context import SelectiveCyrillicSession
+    base, evidence, local = setup
+    rules = PhraseRules([("шановні", "колеги")])
+    text = "Шановні колеги! Київ-Львів. " + "довгий" * 6
+    cfg = demo.ActiveContextConfig(initial_chars=4, max_window_chars=12, action_chars=(4,),
+                                   context_chars=3, horizon=1, learn_dynamics=False, max_acquisitions_per_commit=2)
+    s = SelectiveCyrillicSession(base, evidence, rules, local, cfg, read_scope=scope)
+    ref = ValueCyrillicSession(base, evidence, rules, local, cfg)
+    r = s.run(demo.StringTextSource(text))
+    assert r["done"] and "".join(r["tokens"]) == text
+    assert s.belief == rules.observe(rules.initial(), text, end=True).state
+    assert any(e["reason"] == "unobserved_token_end" for e in r["trace"])
+    assert r["metrics"]["max_window_chars_seen"] <= 12
+    if scope == "both":
+        expected = ref.run(demo.StringTextSource(text))
+        assert r["tokens"] == expected["tokens"] and r["metrics"] == expected["metrics"]
+        assert r["trace"] == expected["trace"]
+
+
+def test_restricted_score_audit_rejects_wrong_stage_or_a_changed_path():
+    from scripts.verify_read_scope import check_path
+    yes = dict(visible=[0], reads=[{"offset": 1}], offers=1, prediction_sha256="a")
+    no = dict(visible=[], reads=[], offers=0, prediction_sha256="b")
+    original = {"adaptive": yes, "immediate": no}
+    def check(arm, score):
+        check_path(arm, score, original, {"characters": 10}, {"max_window_chars": 96})
+    check("connector", yes)
+    check("completion", no)
+    with pytest.raises(ValueError, match="stage"):
+        check("completion", yes)
+    with pytest.raises(ValueError, match="Divergent"):
+        check("connector", no)

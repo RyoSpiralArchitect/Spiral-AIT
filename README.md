@@ -67,6 +67,19 @@ On 32 parliamentary sentences the new policy scores 99.46% and the lexical
 decoder scores 81.42%. The retention and change-detection criteria still
 fail. All document policies remain opt-in.
 
+The [local meaning study](docs/local-meaning-2026-12-31.md) combines
+document history, the roles of the words around a hyphen and the value
+of seeing more characters. On 244 additional Ukrainian IU sentences,
+non-whitespace micro F1 rises from 91.10% with the previous marker policy
+to 93.22% with local relations. An exploratory follow-up reaches 95.56%
+with phrase evidence and 95.67% with an extra role classifier. The local
+decoder alone reaches 95.89% there but drops to 87.62% on the parliamentary
+test slice, where the combined policy retains 99.46%. Across four input
+lengths on IU, limiting reads to a trailing hyphen cuts optional requests
+from 563 to 251 with the compact table. Total input requests stay the
+same. This restriction hurts on six very long sentences. The defaults
+are unchanged.
+
 ## AIT observation and action loop
 
 The optional [grounded context controller](docs/active-context-2026-10-27.md)
@@ -315,6 +328,53 @@ be supplied with `session.confirm(rule="joined", observation_id=1)` before
 the next plan. Its ID must increase across the whole document. Never
 derive a confirmation from the model's own prediction. Word tables, pending
 fragments and session traces may contain identifying information.
+
+### Price a read using the words in context
+
+Run `python scripts/demo_context_value.py` for a self-contained example.
+Try `--history 2`, `--surface-only` or `--call-cost 1` to isolate the
+three decisions. The following example reuses `loaded`, `evidence`
+and `cfg` from above. Its tiny vocabulary illustrates the API.
+
+```python
+from spiralreality_AIT_onepass_aifcore_integrated.integrated.local_meaning import LocalMeaning, MeaningLexicon
+from spiralreality_AIT_onepass_aifcore_integrated.integrated.phrase_rules import PhraseRules
+from spiralreality_AIT_onepass_aifcore_integrated.integrated.observation_value import ValueCyrillicSession
+
+places = ["Київ", "Львів", "Одеса", "Суми", "Луцьк", "Харків"]
+words = MeaningLexicon([(city, "place") for city in places] +
+                       [("потяг", "route_cue"), ("готель", "name_cue")])
+labels = [(f"{cue} Київ-{city}", cue == "потяг") for city in places[2:]
+          for cue in ("потяг", "готель")]
+meaning = LocalMeaning.fit(words, labels, observations=["Одеса-Львів", "Луцьк-Львів"])
+phrases = PhraseRules([("шановні", "колеги")])
+belief = phrases.initial()
+for text in ("Шановні колеги!", "потяг Київ-Львів", "готель Київ-Львів"):
+    session = ValueCyrillicSession(loaded, evidence, phrases, meaning, cfg, state=belief)
+    result = session.run(StringTextSource(text))
+    assert result["done"] and "".join(result["tokens"]) == text
+    belief = session.belief
+    print(result["tokens"], belief.lexical, result["metrics"]["deliberate_acquire_calls"])
+```
+
+`True` means that the authored example splits around the connector.
+The unlabelled observations add possible completions and update the
+punctuation estimate. They never add split or join labels.
+Reuse the immutable tables across sessions. Start a new belief at each
+document boundary. The preceding word can distinguish a route from a
+name in the authored examples. Each optional read is priced from the
+delivered prefix. Mandatory reads and irrevocable commits still apply.
+See the [study](docs/local-meaning-2026-12-31.md) for role supervision,
+price assumptions, resource measurements and replay commands.
+
+`SelectiveCyrillicSession` in `integrated.selective_context` accepts
+the same inputs plus `read_scope`. Use `"connector"` to allow optional
+reads only at a trailing hyphen, `"completion"` after some of the right
+word is visible, or `"both"` to keep both options. Try
+`python scripts/demo_context_value.py --read-scope connector`. A restriction
+never blocks a mandatory read. A committed gap stays final.
+
+### Training and earlier comparisons
 
 In the [small-budget PUD pilot](docs/trilingual-context-2026-10-08.md),
 training the context encoder slightly reduced F1 in all three languages.

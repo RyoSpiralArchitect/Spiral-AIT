@@ -11,8 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts import meaning_inputs
 from scripts.demo_document_rules import ActiveContextConfig, StringTextSource, authored_model
-from spiralreality_AIT_onepass_aifcore_integrated.integrated.observation_value import ValueCyrillicSession
 from spiralreality_AIT_onepass_aifcore_integrated.integrated.phrase_rules import PhraseRules
+from spiralreality_AIT_onepass_aifcore_integrated.integrated.selective_context import SelectiveCyrillicSession
 
 HISTORY = "Шановні колеги, прошу голосувати."
 PROBE = "Київ-Львів"
@@ -30,7 +30,7 @@ def tiny_profile(*, observed_forms=False, surface_only=False):
                                            surface_only=surface_only)
 
 
-def replay(segmenter, evidence, meaning, cue, *, history=0, call_cost=.002, mode="adaptive",
+def replay(segmenter, evidence, meaning, cue, *, history=0, call_cost=.002, mode="adaptive", read_scope="both",
            use_document=True, information_only=True, local_odds=9., initial_chars=None):
     """By default stop the first delivery just after the hyphen for each cue."""
     rules = PhraseRules([("шановні", "колеги"), ("прошу", "голосувати")])
@@ -40,9 +40,9 @@ def replay(segmenter, evidence, meaning, cue, *, history=0, call_cost=.002, mode
         initial_chars = text.index("-") + 1
     cfg = ActiveContextConfig(initial_chars=initial_chars, horizon=1, learn_dynamics=False, call_cost=call_cost)
     for sentence in [HISTORY] * history + [text]:
-        session = ValueCyrillicSession(segmenter, evidence, rules, meaning, cfg, state=before,
-                                        mode=mode, use_document=use_document, local_odds=local_odds,
-                                        information_only=information_only)
+        session = SelectiveCyrillicSession(segmenter, evidence, rules, meaning, cfg, state=before,
+                                            mode=mode, use_document=use_document, local_odds=local_odds,
+                                            information_only=information_only, read_scope=read_scope)
         result = session.run(StringTextSource(sentence))
         if not result["done"] or "".join(result["tokens"]) != sentence or result["metrics"]["trace_truncated"]:
             raise RuntimeError("Incomplete example")
@@ -50,10 +50,12 @@ def replay(segmenter, evidence, meaning, cue, *, history=0, call_cost=.002, mode
             raise RuntimeError("Mismatched evidence")
         if sentence == HISTORY:
             before = session.belief
-    offers = []
+    offers, skipped = [], []
     decisions = []
     for event in result["trace"]:
         decisions.extend(event.get("local_decisions", []))
+        if event["reason"] == "outside_read_scope":
+            skipped.append(event["focus_offset"])
         if "value_model" not in event:
             continue
         n = event.get("acquired_chars", 0)
@@ -63,7 +65,8 @@ def replay(segmenter, evidence, meaning, cue, *, history=0, call_cost=.002, mode
                            model=event["value_model"], options=event["candidates"]))
     return dict(text=text, tokens=result["tokens"], history=history, phrase_hits=before.hits,
                 lexical_before=before.lexical, lexical_after=session.belief.lexical,
-                reads=result["metrics"]["deliberate_acquire_calls"], offers=offers, decisions=decisions)
+                reads=result["metrics"]["deliberate_acquire_calls"], offers=offers, decisions=decisions,
+                skipped=skipped)
 
 
 def main():
@@ -71,6 +74,8 @@ def main():
     parser.add_argument("--history", type=int, choices=range(4), default=0,
                         help="Number of preceding sentences with repeated parliamentary phrases")
     parser.add_argument("--mode", choices=("adaptive", "immediate", "fixed"), default="adaptive")
+    parser.add_argument("--read-scope", choices=("both", "connector", "completion"), default="both",
+                        help="Allow optional reads at a trailing hyphen, on a partial word or both")
     parser.add_argument("--local-odds", type=float, default=9.)
     parser.add_argument("--call-cost", type=float, default=.002)
     parser.add_argument("--initial-chars", type=int, help="Override the initial delivery length for both cues")
@@ -90,7 +95,7 @@ def main():
         meaning = profiles["surface" if args.surface_only else "authored"]
     rows = [replay(base, evidence, meaning, cue, history=args.history, mode=args.mode,
                    call_cost=args.call_cost, local_odds=args.local_odds, use_document=not args.no_document,
-                   information_only=not args.action_loss, initial_chars=args.initial_chars)
+                   information_only=not args.action_loss, initial_chars=args.initial_chars, read_scope=args.read_scope)
             for cue in ("потяг", "готель")]
     if args.json:
         print(json.dumps({"history_text": HISTORY, "authored": True, **vars(args), "examples": rows},
@@ -100,6 +105,8 @@ def main():
     print(f"Prior sentences {args.history} × {HISTORY}    P(lexical) {rows[0]['lexical_before']:.3f}")
     for row in rows:
         print(row["text"])
+        if row["skipped"]:
+            print("  Outside the selected read scope at gaps", *row["skipped"])
         for offer in row["offers"]:
             prices = "   ".join(f"+{c['requested_chars']} chars {c['total']:.3f}" for c in offer["options"])
             print(f"  Gap {offer['offset']}    {offer['prefix']!r}    {prices}"
