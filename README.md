@@ -58,6 +58,15 @@ sentences with internal hyphens. Fixed four-character reads give the same
 predictions with less waiting. The experimental decoder also over-splits
 parliamentary compounds, so the joint retention criterion fails.
 
+The [document convention study](docs/document-rules-2026-12-31.md) lets a
+stream remember evidence across sentences, request context when two
+decisions disagree and flag confident reversals. In a follow-up on 290 IU
+sentences, retaining the previous evidence improves non-whitespace micro
+F1 from 84.16% to 87.79%. The earlier lexical decoder scores 90.78%.
+On 32 parliamentary sentences the new policy scores 99.46% and the lexical
+decoder scores 81.42%. The retention and change-detection criteria still
+fail. All document policies remain opt-in.
+
 ## AIT observation and action loop
 
 The optional [grounded context controller](docs/active-context-2026-10-27.md)
@@ -271,6 +280,41 @@ decoded. Use `session.plan()` for a pure decision and `session.step(source)`
 to execute one action. The source only receives a requested character count
 and an observation ID. Each session owns a private model copy. The cost and
 accuracy tradeoffs depend on the source and its annotation conventions.
+
+### Carry evidence across a document
+
+Run `python scripts/demo_document_rules.py` for a self-contained example.
+It trains a tiny student on authored examples, uses explicit word weights
+and shows every pull, change and token. Try `--reset`, `--mode immediate`,
+`--call-cost 10` or `--json`. These examples illustrate the mechanism.
+The [comparison](docs/document-rules-2026-12-31.md) uses other models and data.
+
+The following example continues with `loaded`, `evidence` and `cfg` above.
+
+```python
+from spiralreality_AIT_onepass_aifcore_integrated.integrated.document_rules import DocumentRules
+from spiralreality_AIT_onepass_aifcore_integrated.integrated.document_session import DocumentCyrillicSession
+
+rules = DocumentRules({"шановні": -1.5, "колеги": -1.5, "вітер": 1.5, "ліс": 1.5,
+                       "річка": 1.5, "зорі": 1.5, "дощ": 1.5})
+state = rules.initial()  # reset here for each new document
+for sentence in ("Шановні колеги!", "Київ-Львів", "Вітер і ліс. Річка, зорі, дощ.", "Київ-Львів"):
+    session = DocumentCyrillicSession(loaded, evidence, rules, cfg, state=state)
+    result = session.run(StringTextSource(sentence))
+    assert result["done"] and "".join(result["tokens"]) == sentence
+    state = session.belief
+    print(result["tokens"], state.lexical, result["metrics"]["rule_switches"])
+assert state.switches == 1
+```
+
+Keep the same session for successive chunks of an unfinished sentence.
+Carry its belief into the next sentence only after the stream completes.
+Each new session starts with fresh encoder context and observation IDs.
+Only the convention belief persists. A separate, trusted confirmation can
+be supplied with `session.confirm(rule="joined", observation_id=1)` before
+the next plan. Its ID must increase across the whole document. Never
+derive a confirmation from the model's own prediction. Word tables, pending
+fragments and session traces may contain identifying information.
 
 In the [small-budget PUD pilot](docs/trilingual-context-2026-10-08.md),
 training the context encoder slightly reduced F1 in all three languages.
