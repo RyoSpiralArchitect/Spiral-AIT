@@ -27,6 +27,7 @@ jobs:
           python scripts/diagnose_fitted_lookahead.py
           # Includes the primary document study and both follow-up comparisons.
           python scripts/verify_document_reads.py --scores-only
+          python scripts/diagnose_document_feedback.py --scores-only
       - name: Check document sessions with both optional boundary modules
         run: |
           python -m pip install "pybind11>=2.12,<4"

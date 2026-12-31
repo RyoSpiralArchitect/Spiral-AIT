@@ -5,6 +5,7 @@ import math
 import pytest
 
 from scripts import demo_document_rules as demo
+from scripts import diagnose_document_feedback as feedback
 from scripts import verify_document_markers as diagnostic
 from scripts import verify_document_reads as reads
 from scripts import verify_document_rules as primary
@@ -116,3 +117,17 @@ def test_hindsight_never_assigns_independent_rules_to_same_document():
     assert score["documents"] == 1 and score["document_labels"] == {"mixed": 1}
     assert score["best_of_two_per_sentence"] == 0 and score["best_of_two_per_document"] == 2
     assert score["first_case_errors"]["fitted"] == score["later_errors"]["lexical"] == 2
+
+
+def test_review_changes_only_later_decisions_and_a_tie_spends_the_budget():
+    def item(index, left, right, agree=False):
+        def result(key, errors):
+            return {"prediction_sha256": key, "hyphen": {"fp": errors, "fn": 0}}
+        return {"index": index, "conditions": {"markers": result("m", 1), "fitted": result("a", left),
+                                                 "lexical": result("a" if agree else "b", right)}}
+    for left, right, choice in [(0, 1, "fitted"), (1, 0, "lexical"), (1, 1, "tie")]:
+        rows = list(feedback.route([item(8, 0, 1), item(3, left, right), item(0, 1, 1, True), item(5, 1, 0)]))
+        assert [r["feedback"] for r in rows] == [None, choice, None, None]
+        assert [r["selected"] for r in rows] == ["markers"] * 2 + ["markers" if choice == "tie" else choice] * 2
+        assert rows[1]["conditions"]["adaptive"] is rows[1]["conditions"]["markers"]
+        assert all(r["conditions"]["adaptive"] is r["conditions"][r["selected"]] for r in rows)
